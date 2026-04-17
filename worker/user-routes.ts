@@ -1,75 +1,89 @@
 import { Hono } from "hono";
 import type { Env } from './core-utils';
-import { UserEntity, ChatBoardEntity } from "./entities";
-import { ok, bad, notFound, isStr } from './core-utils';
-
+import { UserEntity, ChatEntity, CommunityEntity, DiaryEntity } from "./entities";
+import { ok, bad, notFound } from './core-utils';
+import type { User, Message, DiaryEntry } from "@shared/types";
 export function userRoutes(app: Hono<{ Bindings: Env }>) {
-  app.get('/api/test', (c) => c.json({ success: true, data: { name: 'CF Workers Demo' }}));
-
-  // USERS
-  app.get('/api/users', async (c) => {
-    await UserEntity.ensureSeed(c.env);
-    const cq = c.req.query('cursor');
-    const lq = c.req.query('limit');
-    const page = await UserEntity.list(c.env, cq ?? null, lq ? Math.max(1, (Number(lq) | 0)) : undefined);
-    return ok(c, page);
+  // AUTH
+  app.post('/api/auth/login', async (c) => {
+    const { email } = await c.req.json();
+    if (!email) return bad(c, "Email required");
+    const id = btoa(email).replace(/=/g, '');
+    const userEntity = new UserEntity(c.env, id);
+    let user = await userEntity.getState();
+    if (!user.id) {
+      user = { id, email, name: "", skills: [], domain: "", onboarded: false };
+      await UserEntity.create(c.env, user);
+    }
+    return ok(c, user);
   });
-
-  app.post('/api/users', async (c) => {
-    const { name } = (await c.req.json()) as { name?: string };
-    if (!name?.trim()) return bad(c, 'name required');
-    return ok(c, await UserEntity.create(c.env, { id: crypto.randomUUID(), name: name.trim() }));
+  app.post('/api/auth/onboard', async (c) => {
+    const { id, name, skills, domain } = await c.req.json();
+    const userEntity = new UserEntity(c.env, id);
+    if (!await userEntity.exists()) return notFound(c, "User not found");
+    const updated = await userEntity.mutate(s => ({ ...s, name, skills, domain, onboarded: true }));
+    return ok(c, updated);
   });
-
-  // CHATS
-  app.get('/api/chats', async (c) => {
-    await ChatBoardEntity.ensureSeed(c.env);
-    const cq = c.req.query('cursor');
-    const lq = c.req.query('limit');
-    const page = await ChatBoardEntity.list(c.env, cq ?? null, lq ? Math.max(1, (Number(lq) | 0)) : undefined);
-    return ok(c, page);
+  // GLOBAL CHAT
+  app.get('/api/chat/global', async (c) => {
+    const chat = new ChatEntity(c.env, "global");
+    if (!await chat.exists()) {
+      await ChatEntity.create(c.env, { id: "global", messages: [] });
+    }
+    const state = await chat.getState();
+    return ok(c, state.messages);
   });
-
-  app.post('/api/chats', async (c) => {
-    const { title } = (await c.req.json()) as { title?: string };
-    if (!title?.trim()) return bad(c, 'title required');
-    const created = await ChatBoardEntity.create(c.env, { id: crypto.randomUUID(), title: title.trim(), messages: [] });
-    return ok(c, { id: created.id, title: created.title });
+  app.post('/api/chat/global', async (c) => {
+    const msg = await c.req.json() as Message;
+    const chat = new ChatEntity(c.env, "global");
+    const saved = await chat.addMessage({ ...msg, id: crypto.randomUUID(), ts: Date.now() });
+    return ok(c, saved);
   });
-
-  // MESSAGES
-  app.get('/api/chats/:chatId/messages', async (c) => {
-    const chat = new ChatBoardEntity(c.env, c.req.param('chatId'));
-    if (!await chat.exists()) return notFound(c, 'chat not found');
-    return ok(c, await chat.listMessages());
+  app.post('/api/chat/global/vote', async (c) => {
+    const { messageId, optionId, userId } = await c.req.json();
+    const chat = new ChatEntity(c.env, "global");
+    await chat.votePoll(messageId, optionId, userId);
+    return ok(c, true);
   });
-
-  app.post('/api/chats/:chatId/messages', async (c) => {
-    const chatId = c.req.param('chatId');
-    const { userId, text } = (await c.req.json()) as { userId?: string; text?: string };
-    if (!isStr(userId) || !text?.trim()) return bad(c, 'userId and text required');
-    const chat = new ChatBoardEntity(c.env, chatId);
-    if (!await chat.exists()) return notFound(c, 'chat not found');
-    return ok(c, await chat.sendMessage(userId, text.trim()));
+  // COMMUNITIES
+  app.get('/api/communities', async (c) => {
+    await CommunityEntity.ensureSeed(c.env);
+    return ok(c, (await CommunityEntity.list(c.env)).items);
   });
-
-  // DELETE: Users
-  app.delete('/api/users/:id', async (c) => ok(c, { id: c.req.param('id'), deleted: await UserEntity.delete(c.env, c.req.param('id')) }));
-
-  app.post('/api/users/deleteMany', async (c) => {
-    const { ids } = (await c.req.json()) as { ids?: string[] };
-    const list = ids?.filter(isStr) ?? [];
-    if (list.length === 0) return bad(c, 'ids required');
-    return ok(c, { deletedCount: await UserEntity.deleteMany(c.env, list), ids: list });
+  app.get('/api/chat/community/:id', async (c) => {
+    const id = c.req.param('id');
+    const chat = new ChatEntity(c.env, `comm-${id}`);
+    if (!await chat.exists()) await ChatEntity.create(c.env, { id: `comm-${id}`, messages: [] });
+    const state = await chat.getState();
+    return ok(c, state.messages);
   });
-
-  // DELETE: Chats
-  app.delete('/api/chats/:id', async (c) => ok(c, { id: c.req.param('id'), deleted: await ChatBoardEntity.delete(c.env, c.req.param('id')) }));
-
-  app.post('/api/chats/deleteMany', async (c) => {
-    const { ids } = (await c.req.json()) as { ids?: string[] };
-    const list = ids?.filter(isStr) ?? [];
-    if (list.length === 0) return bad(c, 'ids required');
-    return ok(c, { deletedCount: await ChatBoardEntity.deleteMany(c.env, list), ids: list });
+  app.post('/api/chat/community/:id', async (c) => {
+    const id = c.req.param('id');
+    const msg = await c.req.json() as Message;
+    const chat = new ChatEntity(c.env, `comm-${id}`);
+    const saved = await chat.addMessage({ ...msg, id: crypto.randomUUID(), ts: Date.now() });
+    return ok(c, saved);
+  });
+  // DIARY
+  app.get('/api/diary/:userId', async (c) => {
+    const userId = c.req.param('userId');
+    const diary = new DiaryEntity(c.env, userId);
+    if (!await diary.exists()) await DiaryEntity.create(c.env, { userId, entries: [] });
+    const state = await diary.getState();
+    return ok(c, state.entries);
+  });
+  app.post('/api/diary/:userId', async (c) => {
+    const userId = c.req.param('userId');
+    const entry = await c.req.json() as DiaryEntry;
+    const diary = new DiaryEntity(c.env, userId);
+    const saved = await diary.addEntry({ ...entry, id: crypto.randomUUID(), createdAt: Date.now(), userId });
+    return ok(c, saved);
+  });
+  app.delete('/api/diary/:userId/:entryId', async (c) => {
+    const userId = c.req.param('userId');
+    const entryId = c.req.param('entryId');
+    const diary = new DiaryEntity(c.env, userId);
+    await diary.deleteEntry(entryId);
+    return ok(c, true);
   });
 }

@@ -1,41 +1,69 @@
-/**
- * Minimal real-world demo: One Durable Object instance per entity (User, ChatBoard), with Indexes for listing.
- */
 import { IndexedEntity } from "./core-utils";
-import type { User, Chat, ChatMessage } from "@shared/types";
-import { MOCK_CHAT_MESSAGES, MOCK_CHATS, MOCK_USERS } from "@shared/mock-data";
-
-// USER ENTITY: one DO instance per user
+import type { User, Message, Community, DiaryEntry } from "@shared/types";
 export class UserEntity extends IndexedEntity<User> {
   static readonly entityName = "user";
   static readonly indexName = "users";
-  static readonly initialState: User = { id: "", name: "" };
-  static seedData = MOCK_USERS;
+  static readonly initialState: User = { 
+    id: "", email: "", name: "", skills: [], domain: "", onboarded: false 
+  };
 }
-
-// CHAT BOARD ENTITY: one DO instance per chat board, stores its own messages
-export type ChatBoardState = Chat & { messages: ChatMessage[] };
-
-const SEED_CHAT_BOARDS: ChatBoardState[] = MOCK_CHATS.map(c => ({
-  ...c,
-  messages: MOCK_CHAT_MESSAGES.filter(m => m.chatId === c.id),
-}));
-
-export class ChatBoardEntity extends IndexedEntity<ChatBoardState> {
+export interface ChatState {
+  id: string;
+  messages: Message[];
+}
+export class ChatEntity extends IndexedEntity<ChatState> {
   static readonly entityName = "chat";
   static readonly indexName = "chats";
-  static readonly initialState: ChatBoardState = { id: "", title: "", messages: [] };
-  static seedData = SEED_CHAT_BOARDS;
-
-  async listMessages(): Promise<ChatMessage[]> {
-    const { messages } = await this.getState();
-    return messages;
-  }
-
-  async sendMessage(userId: string, text: string): Promise<ChatMessage> {
-    const msg: ChatMessage = { id: crypto.randomUUID(), chatId: this.id, userId, text, ts: Date.now() };
+  static readonly initialState: ChatState = { id: "", messages: [] };
+  async addMessage(msg: Message): Promise<Message> {
     await this.mutate(s => ({ ...s, messages: [...s.messages, msg] }));
     return msg;
   }
+  async votePoll(messageId: string, optionId: string, userId: string): Promise<void> {
+    await this.mutate(s => ({
+      ...s,
+      messages: s.messages.map(m => {
+        if (m.id !== messageId || !m.isPoll || !m.pollOptions) return m;
+        return {
+          ...m,
+          pollOptions: m.pollOptions.map(opt => {
+            const votes = opt.votes.filter(v => v !== userId);
+            if (opt.id === optionId) votes.push(userId);
+            return { ...opt, votes };
+          })
+        };
+      })
+    }));
+  }
 }
-
+export class CommunityEntity extends IndexedEntity<Community> {
+  static readonly entityName = "community";
+  static readonly indexName = "communities";
+  static readonly initialState: Community = { id: "", name: "", description: "", memberIds: [] };
+  static seedData: Community[] = [
+    { id: "pm-ops", name: "PM & Ops", description: "Project management and operations", memberIds: [] },
+    { id: "coder", name: "Coder", description: "Software development and engineering", memberIds: [] },
+    { id: "finance", name: "Finance", description: "Accounting and financial planning", memberIds: [] },
+    { id: "field-prod", name: "Field & Prod", description: "On-site operations and production", memberIds: [] },
+    { id: "seo-mktg", name: "SEO & Mktg", description: "Marketing and search optimization", memberIds: [] },
+    { id: "ui-ux", name: "UI/UX", description: "Design and user experience", memberIds: [] },
+    { id: "legal", name: "Legal", description: "Legal and compliance", memberIds: [] },
+    { id: "data", name: "Data", description: "Data science and analytics", memberIds: [] },
+  ];
+}
+export interface DiaryState {
+  userId: string;
+  entries: DiaryEntry[];
+}
+export class DiaryEntity extends IndexedEntity<DiaryState> {
+  static readonly entityName = "diary";
+  static readonly indexName = "diaries";
+  static readonly initialState: DiaryState = { userId: "", entries: [] };
+  async addEntry(entry: DiaryEntry): Promise<DiaryEntry> {
+    await this.mutate(s => ({ ...s, entries: [entry, ...s.entries] }));
+    return entry;
+  }
+  async deleteEntry(entryId: string): Promise<void> {
+    await this.mutate(s => ({ ...s, entries: s.entries.filter(e => e.id !== entryId) }));
+  }
+}

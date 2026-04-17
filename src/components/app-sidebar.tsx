@@ -1,72 +1,89 @@
-/* This is a demo sidebar. **COMPULSORY** Edit this file to customize the sidebar OR remove it from appLayout OR don't use appLayout at all */
 import React from "react";
-import { Home, Layers, Compass, Star, Settings, LifeBuoy } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { MessageSquare, Users, Book, LogOut, ShieldCheck } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarHeader,
-  SidebarSeparator,
-  SidebarInput,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarMenuAction,
-  SidebarMenuBadge,
+  SidebarGroupLabel,
 } from "@/components/ui/sidebar";
-
+import { useAppStore } from "@/store/useAppStore";
+const COMMUNITIES = [
+  { id: "pm-ops", name: "PM & Ops" },
+  { id: "coder", name: "Coder" },
+  { id: "finance", name: "Finance" },
+  { id: "field-prod", name: "Field & Prod" },
+  { id: "seo-mktg", name: "SEO & Mktg" },
+  { id: "ui-ux", name: "UI/UX" },
+  { id: "legal", name: "Legal" },
+  { id: "data", name: "Data" },
+];
 export function AppSidebar(): JSX.Element {
+  const location = useLocation();
+  const logout = useAppStore(s => s.logout);
+  const currentUser = useAppStore(s => s.currentUser);
   return (
-    <Sidebar>
-      <SidebarHeader>
-        <div className="flex items-center gap-2 px-2 py-1">
-          <div className="h-6 w-6 rounded-md bg-gradient-to-br from-indigo-500 to-purple-500" />
-          <span className="text-sm font-medium">Demo Sidebar</span>
+    <Sidebar className="border-r-2 border-black bg-white">
+      <SidebarHeader className="border-b-2 border-black p-4">
+        <div className="flex items-center gap-2">
+          <div className="size-8 bg-blue-600 border-2 border-black" />
+          <span className="font-black text-xl tracking-tighter uppercase italic">TeamFriend</span>
         </div>
-        <SidebarInput placeholder="Search" />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive>
-                <a href="#"><Home /> <span>Home</span></a>
+              <SidebarMenuButton asChild isActive={location.pathname === "/global"}>
+                <Link to="/global" className="font-bold uppercase tracking-tight">
+                  <MessageSquare className="size-4" /> <span>Global Chat</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <a href="#"><Layers /> <span>Projects</span></a>
-              </SidebarMenuButton>
-              <SidebarMenuAction>
-                <Star className="size-4" />
-              </SidebarMenuAction>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <a href="#"><Compass /> <span>Explore</span></a>
+              <SidebarMenuButton asChild isActive={location.pathname === "/diary"}>
+                <Link to="/diary" className="font-bold uppercase tracking-tight">
+                  <Book className="size-4" /> <span>Knowledge Vault</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
-
-        <SidebarSeparator />
-
         <SidebarGroup>
-          <SidebarGroupLabel>Quick Links</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-black font-black uppercase text-xs px-2">Communities</SidebarGroupLabel>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <a href="#"><Star /> <span>Starred</span></a>
-              </SidebarMenuButton>
-              <SidebarMenuBadge>5</SidebarMenuBadge>
-            </SidebarMenuItem>
+            {COMMUNITIES.map((comm) => (
+              <SidebarMenuItem key={comm.id}>
+                <SidebarMenuButton asChild isActive={location.pathname === `/community/${comm.id}`}>
+                  <Link to={`/community/${comm.id}`} className="font-bold text-sm">
+                    <Users className="size-4" /> <span>{comm.name}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <div className="px-2 text-xs text-muted-foreground">A simple shadcn sidebar</div>
+      <SidebarFooter className="border-t-2 border-black p-4 bg-zinc-50">
+        <div className="flex flex-col gap-2">
+          {currentUser && (
+            <div className="flex items-center gap-2 px-2 py-1 bg-white border border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+              <ShieldCheck className="size-4 text-green-600" />
+              <span className="text-xs font-bold truncate">{currentUser.name || currentUser.email}</span>
+            </div>
+          )}
+          <button 
+            onClick={logout}
+            className="flex items-center gap-2 px-2 py-1 hover:bg-red-50 text-red-600 font-bold text-xs uppercase transition-colors"
+          >
+            <LogOut className="size-4" /> <span>Exit System</span>
+          </button>
+        </div>
       </SidebarFooter>
     </Sidebar>
   );

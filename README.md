@@ -1,6 +1,6 @@
 # TeamFriend
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nishat-jihad/teamfriend-collaboration-knowledge-platform)
 
 A modern real-time chat application built with Cloudflare Workers, Durable Objects, and React. TeamFriend demonstrates a scalable chat system where each chat and user is backed by a dedicated Durable Object instance for low-latency, stateful interactions. Features include user management, chat creation, real-time messaging, and pagination with indexes.
 
@@ -94,7 +94,7 @@ wrangler deploy
 
 Custom domain? Update `wrangler.jsonc`.
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nishat-jihad/teamfriend-collaboration-knowledge-platform)
 
 ## 📚 API Reference
 

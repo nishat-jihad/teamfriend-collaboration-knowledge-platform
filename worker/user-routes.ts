@@ -19,6 +19,7 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
   });
   app.post('/api/auth/onboard', async (c) => {
     const { id, name, skills, domain } = await c.req.json();
+    if (!id || !name?.trim() || !domain) return bad(c, 'Required fields missing: id, name, domain');
     const userEntity = new UserEntity(c.env, id);
     if (!await userEntity.exists()) return notFound(c, "User not found");
     const updated = await userEntity.mutate(s => ({ ...s, name, skills, domain, onboarded: true }));

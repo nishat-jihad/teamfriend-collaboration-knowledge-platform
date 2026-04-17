@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAppStore } from '@/store/useAppStore';
 import { api } from '@/lib/api-client';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
@@ -11,6 +10,7 @@ export function HomePage() {
   const currentUser = useAppStore(s => s.currentUser);
   const login = useAppStore(s => s.login);
   const completeOnboarding = useAppStore(s => s.completeOnboarding);
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [onboardForm, setOnboardForm] = useState({ name: '', skills: '', domain: 'Coder' });
@@ -34,6 +34,10 @@ export function HomePage() {
   };
   const handleOnboard = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!onboardForm.name.trim()) {
+      toast.error('Name is required');
+      return;
+    }
     if (!currentUser) return;
     setLoading(true);
     try {
@@ -42,11 +46,12 @@ export function HomePage() {
         body: JSON.stringify({
           ...onboardForm,
           id: currentUser.id,
-          skills: onboardForm.skills.split(',').map(s => s.trim()),
+          skills: onboardForm.skills.split(',').map(s => s.trim()).filter(s => s.length > 0),
         }),
       });
       completeOnboarding(user);
       toast.success('Profile synthesized.');
+      navigate('/global', { replace: true });
     } catch (err) {
       toast.error('Onboarding failed');
     } finally {
